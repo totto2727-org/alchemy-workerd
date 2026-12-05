@@ -1,12 +1,12 @@
 {
-  "name": "template-vite-plus-lib",
+  "name": "alchemy-workerd",
   "version": "0.0.0",
   "private": true,
-  "description": "A simple TypeScript library with Vite+",
+  "description": "Alchemy stacks for local workerd development and self-hosted clusters",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/totto2727-org/template-vite-plus-lib.git"
+    "url": "git+https://github.com/totto2727-org/alchemy-workerd.git"
   },
   "files": [
     "dist"
@@ -24,13 +24,21 @@
     "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "@effect/platform-node": "~4.2.0",
     "@totto2727/gitignore-patterns": "^0.1.0",
-    "@totto2727/oxlint": "^0.2.0",
+    "@totto2727/oxlint": "^0.5.0",
     "@tsconfig/node-ts": "^23.6.5",
     "@tsconfig/strictest": "^2.0.9",
     "@types/node": "^24.19.2",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.0",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.0"
   },
   "engines": {
     "node": ">=24"
