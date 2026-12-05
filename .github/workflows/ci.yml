@@ -25,3 +25,12 @@ jobs:
         run: |
           eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"
           vp run ci
+
+  workerd-integration:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: totto2727-org/monorepo/.github/actions/setup-typescript@main
+      - run: bash install-binaries.sh
+      - run: vp test run --dir integration

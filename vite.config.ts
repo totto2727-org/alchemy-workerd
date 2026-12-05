@@ -1,7 +1,8 @@
 import { generateIgnorePatterns } from '@totto2727/gitignore-patterns'
+import libraryPreset from '@totto2727/oxlint/preset/library'
 import { defineConfig } from 'vite-plus'
 
-const ignorePatterns = await generateIgnorePatterns(new URL('.', import.meta.url))
+const ignorePatterns = await generateIgnorePatterns(import.meta.dirname)
 
 export default defineConfig({
   fmt: {
@@ -20,19 +21,16 @@ export default defineConfig({
     singleQuote: true,
   },
   lint: {
+    ...libraryPreset,
     ignorePatterns,
-    jsPlugins: ['@totto2727/oxlint'],
-    options: { typeAware: true, typeCheck: true },
-    rules: {
-      'rules/no-eslint-disable-comments': 'error',
-      'rules/no-local-export-list': 'error',
-      'rules/no-redundant-alias': 'error',
-      'rules/require-disable-reason': 'error',
-      'rules/require-import-extension': 'error',
-    },
+    options: { ...libraryPreset.options, typeCheck: true },
+    overrides: [
+      ...libraryPreset.overrides,
+      { files: ['./vite.config.ts'], rules: { 'import/no-default-export': 'off' } },
+    ],
   },
   test: { dir: 'src' },
-  pack: { entry: ['src/index.ts'], format: ['esm'], platform: 'neutral', dts: true, clean: true },
+  pack: { entry: { index: 'src/workerd-stacks.ts' }, format: ['esm'], platform: 'neutral', dts: true, clean: true },
   run: {
     tasks: {
       build: {
