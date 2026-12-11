@@ -1,112 +1,94 @@
-# template-vite-plus-lib initialization
+# alchemy-workerd
 
-## Template files
+## Repository structure
 
-| File                                     | Meaning                                                                                             |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `README.md`                              | AI initialization entry point.                                                                      |
-| `AGENTS.md`                              | Template file map and initialization steps, replaced during initialization.                         |
-| `README_TEMPLATE.md`                     | Consumer library README to customize and promote to README.md.                                      |
-| `AGENTS_TEMPLATE.md`                     | Developer guidance to customize and promote to AGENTS.md.                                           |
-| `src/index.ts`                           | Public library exports.                                                                             |
-| `src/greet.ts`                           | Sample library function to replace.                                                                 |
-| `src/greet.test.ts`                      | Tests through the public library entry point.                                                       |
-| `package.json`                           | Private-by-default package identity, ESM exports, declarations, dependencies, and package contents. |
-| `pnpm-lock.yaml`                         | Sole dependency lock for pnpm.                                                                      |
-| `pnpm-workspace.yaml`                    | pnpm installation policy, including the 24-hour release-age requirement.                            |
-| `vite.config.ts`                         | Vite+ formatter, linter, tests, declaration packaging, and aggregate tasks.                         |
-| `tsconfig.json`                          | Strictest and node-ts presets with minimal library source-checking overrides.                       |
-| `flake.nix`                              | Development shell with nixfmt and an externally bootstrapped Vite+ Git hook.                        |
-| `flake.lock`                             | Pinned Nix inputs.                                                                                  |
-| `.envrc`                                 | Optional direnv entry point.                                                                        |
-| `.github/workflows/ci.yml`               | Pre-merge checks, tests, and library packaging.                                                     |
-| `.github/workflows/publish.yml.disabled` | Disabled repository-linked npm OIDC publication.                                                    |
-| `.gitignore`                             | Local dependencies, generated output, archives, and temporary files excluded from Git.              |
-| `LICENSE`                                | License and copyright holder to review.                                                             |
+```text
+src/workerd-stacks.ts  Public library entry point
+src/dev.ts             Local dev stack and file watcher
+src/cluster.ts         Cluster stack, publication, and rollout
+src/detached-process.ts  Process identity and lifecycle
+src/*.test.ts           Public library API tests
+integration/           Real Alchemy, workerd, and RustFS workflow tests
+*.run.ts               Local example stack entry points
+examples/              Local Worker and Durable Object payloads
+vite.config.ts         Vite+ formatter, linter, tests, packaging, and tasks
+package.json           Package identity and runtime/type export map
+pnpm-lock.yaml         Sole dependency lock for pnpm
+pnpm-workspace.yaml    pnpm installation policy and 24-hour release-age requirement
+flake.nix              Development shells only
+.github/workflows/     CI and disabled optional npm publication
+```
 
-## Initialization
+## Development commands
+
+### Execution rules
+
+- Bootstrap Node.js 24, the pnpm version in `packageManager`, and Vite+ on `PATH` before running `nix develop` from the repository root.
+- Use Vite+ for both formatting and linting, source type checks, tests, and library packaging.
+- Keep formatter and linter exclusions synchronized with `.gitignore` through `@totto2727/gitignore-patterns` in `vite.config.ts` instead of adding duplicate ignore lists.
+- Keep temporary consumers and package archives under ignored `tmp/` and out of commits.
+- Keep `AGENTS.md` canonical without creating `CLAUDE.md`.
+
+### Standard tasks
+
+- `nix develop`: Enter the pinned nixfmt environment and run `vp config` using the externally available Vite+ CLI.
+- `vp install --frozen-lockfile`: Install locked development dependencies.
+- `vp run fix`: Apply Vite+ formatting and supported lint fixes with `vp check --fix`.
+- `vp run check`: Verify formatting, lint rules, and inherited strictest source types through the cached `vp check` task.
+- `vp run test`: Run tests through Vite+ once with task caching.
+- `vp run build`: Build the ESM library and TypeScript declarations with `vp pack`, restoring `dist/**` on cache hits.
+- `vp run ci`: Run check, test, and build in parallel, to validate the library.
+- `vp pm pack -- --dry-run`: Inspect package contents after `vp pack` without publishing.
+- `vp pm pack --pack-destination tmp`: Create a real consumer archive after creating `tmp/` and running `vp pack`.
+- `vp test run --dir integration`: Run native dev, rollout, and failover cases after installing the pinned binaries with `bash install-binaries.sh`.
+- `actionlint .github/workflows/ci.yml .github/workflows/publish.yml.disabled`: Validate both workflow definitions without enabling publication. Supply actionlint separately when needed.
+
+## Architecture
 
 ### CI and publication policy
 
-Keep the template's CI and publication workflows unchanged by default when creating a project.
-In particular, do not replace publication on pushes to `main` with tag or release triggers.
-Publication runs on pushes to `main`, including merges. Tag pushes do not trigger publication.
-Change workflows only for an explicit user request or a demonstrated project requirement, and explain why the change is necessary.
-Project metadata replacement and the optional publication setup below are permitted, but do not justify unrelated CI changes.
-Retain this policy in the generated project's `AGENTS.md`.
+- Keep the inherited library check job and publication workflow unchanged by default.
+- Keep the separate macOS arm64 integration job for the pinned native binaries.
+- Test runtime behavior through HTTP and subprocess lifecycle, not by mocking workerd or RustFS.
+- Use the full published `@totto2727/oxlint/preset/library` with type checking enabled.
+- Document the reason for each unavoidable suppression at the affected framework or runtime boundary.
+- Publication runs on pushes to `main`, including merges. Do not add tag or release triggers.
+- Change workflows only for an explicit user request or a demonstrated project requirement, and explain why the change is necessary.
+- Publication setup does not justify unrelated CI changes.
 
-### 1. Establish the project and environment
+### Public library boundary
 
-Work from the copied repository root.
-Use the user's intended repository, package name, purpose, license, and publication target.
-Ask for missing registry ownership decisions rather than inventing credentials or publishing permissions.
-Bootstrap Node.js 24, pnpm at the version in `packageManager`, and Vite+ on `PATH` before entering `nix develop`, then run `vp install --frozen-lockfile`.
-Review `.envrc` before explicitly allowing direnv.
-The default Nix shell supplies only nixfmt and runs the externally available `vp config` to enable Git hooks. The `ci` shell supplies the same tools with an empty shell hook.
-Node.js, pnpm, and Vite+ are supplied externally, or by the shared TypeScript setup in CI, not by this library's Nix shell.
-Preserve this library's nixfmt-only provisioning policy and leave unrelated Bun CLIs unmanaged.
-The disabled publication workflow retains its original setup order and triggers. Review hook bootstrap before enabling it.
-CI uses `setup-nix@main` with `dev-shell: ci`, then `setup-typescript@main`. The TypeScript setup selects pnpm through `packageManager`, and verification loads the hook-free shell with `eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"` and runs `vp run ci`.
-Keep all `totto2727-org/monorepo` action references on `@main`.
+- Export the consumer API from `src/workerd-stacks.ts` and test that public entry point.
+- Keep `package.json` export conditions aligned with `dist/index.js` and `dist/index.d.ts`, with `types` before `import`.
+- This package is ESM-only. Do not imply CommonJS support without adding and validating that output.
+- `vp check` checks source types, but does not prove declarations reach consumers. For export changes, install a real npm archive into an isolated consumer under `tmp/`, compile imports by package name with strict NodeNext resolution, check rejected invalid calls, and execute the built exports.
 
-### 2. Replace the library and metadata
+## Development tools
 
-Replace the name, version, description, repository URL, and license in `package.json`, the flake description, and the license holder.
-Replace the greeting implementation and tests with the requested library.
-Keep public exports in `src/index.ts`, and align `exports`, `types`, and `files` with the generated files.
-Keep `private: true` until the user explicitly configures publication.
-Retain Vite+ for both formatting and linting, with all existing formatter settings including `semi: false`, single quotes, print width 120, and preserved Markdown wrapping.
-Keep formatter and linter exclusions synchronized with `.gitignore` through `@totto2727/gitignore-patterns` in `vite.config.ts` instead of adding duplicate ignore lists.
-Do not add `CLAUDE.md`, `package.nix`, Nix package/CLI overlay outputs, CLI entry points, or Nix build CI.
+- **Vite+**: Both formatter and linter use the configuration in `vite.config.ts` through `vp check`. Tests use `vite-plus/test`. `vp pack` delegates library builds and declaration generation to tsdown. `vp build` invokes Vite production builds and does not natively emit declarations, so the cache-aware `build` task invokes `vp pack` without a declaration plugin.
+- **Task caching**: Vite+ configuration tasks, including `fix`, cache by default. The `ci` dependency graph allows check, test, and build to run concurrently. Build inputs use automatic tracking except `dist/**`. Explicit `cache: { output: ["dist/**"] }` restores JavaScript and declarations on cache hits. Vite+ automatically declines to cache a `fix` run that reads and rewrites the same input, while unchanged runs can hit cache. Keep `dist/` ignored by the formatter and linter. TypeScript default discovery can include built declarations.
+- **TypeScript**: `tsconfig.json` extends the caret-versioned presets `@tsconfig/strictest`, then `@tsconfig/node-ts`. It retains strictness including `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, and inherits import-extension rewriting, erasable syntax, and verbatim module syntax. Rewriting enables TypeScript import extensions without a duplicate local flag. Local options are only ESNext, NodeNext, no-emit source checks, and Node types. NodeNext module resolution is inferred from the module setting. Use default TypeScript file discovery without local include/exclude lists. Remove temporary TypeScript consumers before whole-project checks because discovery does not honor `.gitignore`.
+- **Nix flakes**: Pin the development shell only. This library's default shell supplies only nixfmt and runs the externally available `vp config` to enable Git hooks. The `ci` shell supplies the same tools with an empty shell hook. Bootstrap Node.js 24, pnpm, and Vite+ externally before entering the shell. CI uses the shared TypeScript setup for these tools. Preserve the nixfmt-only shell adopted by main in merged PR #8. This library does not require a native application build or export a package/CLI overlay. Leave unrelated Bun CLIs unmanaged. pnpm installs dependencies, creates package archives, and supports the shared npm publication action.
+- **GitHub Actions**: CI runs `setup-nix@main` with `dev-shell: ci`, then `setup-typescript@main`. The shared TypeScript setup selects pnpm through `packageManager`, and verification loads the hook-free environment with `eval "$(nix print-dev-env "$GITHUB_WORKSPACE#ci")"` and runs `vp run ci`. All tasks retain their default caching. Keep shared `totto2727-org/monorepo` actions on `@main`.
 
-Use `vp pack` to build the library with `pack.dts: true`, or `vp run build` for the cache-aware task.
-The [official build guide](https://viteplus.dev/guide/build) says `vp build` always invokes Vite's production build, even when a build script exists.
-The [official pack guide](https://viteplus.dev/guide/pack) specifies `vp pack` for libraries and built-in declaration generation.
-Vite library mode can bundle JavaScript through `vp build`, but declarations require additional tooling.
-This template deliberately uses the smaller native `vp pack` configuration instead of a declaration plugin or custom build hook.
+## Package-specific rules
 
-### 3. Create the project's documentation
+- Keep all existing formatter defaults, including no semicolons, single quotes, print width 120, and preserved Markdown wrapping.
+- Keep `files: ["dist"]` aligned with generated outputs. Use pnpm as the only package manager and update `pnpm-lock.yaml` with `vp install` when dependencies change. Keep the external pnpm toolchain aligned with `packageManager`. Update `flake.lock` only when Nix inputs change.
+- Keep `pnpm-workspace.yaml`'s `minimumReleaseAge: 1440` and `minimumReleaseAgeStrict: true` for all new dependency resolutions, without exclusions. Keep the exact Vite+ catalog pin and matching official `vite@*` alias and bundled `vitest@*` overrides there. Preserve the other dependencies' caret ranges and review dependency lifecycle scripts before allowing them. When updating Vite+, match the alias to the core dependency in the Vite+ release and the `vitest` override to `vp toolchain vitest`. See [pnpm dependency policy](https://pnpm.io/settings#minimumreleaseage).
+- Do not introduce `package.nix`, Nix package or CLI overlay outputs, CLI installation routes, or Nix build CI.
+- Keep README usage consumer-focused, document all public exports, and use only supported dependency installation paths. Write registry setup for the configured package name, assuming publication.
+- Keep `private: true` and `publish.yml.disabled` until the package owner configures npm trusted publishing for the exact GitHub owner, repository, and workflow filename `publish.yml`. If an initial package publication is required to create registry settings, the owner must perform it manually. Permit direct publishing, not staged-only publishing. Match any configured environment with a protected workflow job environment.
+- The disabled publication workflow retains its original setup order and triggers. Review Nix hook bootstrap before enabling publication.
+- Before enabling publication, review package metadata, third-party action pins, branch protection, and a real packed consumer. Remove `private: true` and rename the disabled file to `publish.yml` only after registry linking. Merge validated changes into protected `main` to trigger publication. Tag pushes do not publish.
+- Retain job-scoped `id-token: write` and a GitHub-hosted runner. Do not add long-lived registry tokens. The publish workflow installs locked dependencies, runs `vp pack`, then calls `publish-npm@main` with the required `working-directory: .`. It must not duplicate pre-merge checks, tests, or dry runs.
+- The shared publish action uses `vp pm stage publish -r --provenance` and filters private packages and versions already present on the registry. Use a new version for changed contents. Keep the workflow disabled or remove it when publication is not wanted.
 
-Customize `README_TEMPLATE.md` around consumer usage, prerequisites, dependency installation, and every public export.
-Use `vp add` with the configured package name for registry installation, assuming the package will be published.
-Do not add a CLI installation matrix or developer build commands to the consumer README.
-Customize `AGENTS_TEMPLATE.md` around the actual paths, tasks, library boundaries, and publication constraints.
-Remove obsolete placeholder content and initialization guidance from the final project documents.
-Replace `README.md` and `AGENTS.md` with the customized `README_TEMPLATE.md` and `AGENTS_TEMPLATE.md`, then remove the two `_TEMPLATE.md` files.
-Keep their share-artifact provenance footers.
+## Task-specific documentation
 
-### 4. Configure optional npm publication
+- When changing task dependencies or cache inputs/outputs: [Vite+ run configuration](https://viteplus.dev/config/run) and [automatic tracking](https://viteplus.dev/guide/automatic-data-tracking).
+- When changing library packaging or declarations: [Vite+ pack guide](https://viteplus.dev/guide/pack).
+- When comparing Vite production builds with library packaging: [Vite+ build guide](https://viteplus.dev/guide/build).
+- When enabling registry publication: [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and [shared publish-npm action](https://github.com/totto2727-org/monorepo/blob/main/.github/actions/publish-npm/action.yaml).
 
-Keep `.github/workflows/publish.yml.disabled` disabled until the package owner completes registry linking.
-Keep `private: true` unless npm publication is explicitly wanted.
-
-1. Set the real package name, version, and repository URL, and ensure the npm package exists under an account or organization the user controls. If npm requires an initial authenticated publication before trusted-publisher settings exist, the package owner must perform it manually.
-2. Configure the package's npm Trusted Publisher with the exact GitHub owner, repository, and workflow filename `publish.yml`. Enable direct publication, not staged-only publishing. If an npm trusted-publisher environment is configured, add the matching protected environment to the workflow job.
-3. Review the [npm trusted publishing requirements](https://docs.npmjs.com/trusted-publishers/) and current shared [publish-npm action](https://github.com/totto2727-org/monorepo/blob/main/.github/actions/publish-npm/action.yaml). It runs `vp pm stage publish -r --provenance` after filtering private packages and versions already on the registry. The external toolchain or shared TypeScript setup supplies pnpm. Keep job-scoped `id-token: write`, the GitHub-hosted runner, and `working-directory: .`. Do not add long-lived npm tokens.
-4. Review third-party action pins and protect `main`. Remove `private: true` only when ready, then rename `publish.yml.disabled` to `publish.yml`. Delete the disabled workflow instead if publication is not wanted.
-5. Run pre-merge validation and review a real packed consumer, then merge validated changes into `main` to trigger publication. Do not add a tag trigger. The workflow installs locked dependencies, runs `vp pack`, and calls `totto2727-org/monorepo/.github/actions/publish-npm@main`. Do not duplicate CI checks, tests, or dry runs in the publish workflow. Use a new version for changed contents.
-
-### 5. Validate and hand off
-
-Run `vp run fix` and `vp run ci`.
-The aggregate task runs `check`, `test`, and `build` concurrently.
-All tasks, including `fix`, use Vite+ default caching.
-The build task excludes `dist/**` from automatic inputs and restores `dist/**` outputs on cache hits.
-Keep `dist/` ignored by the formatter and linter.
-TypeScript uses default file discovery, which can include built declarations.
-Use `vp run --no-cache ci` when a fresh execution is needed.
-No task starts an application or builds a Nix package.
-Inspect `dist/index.js` and `dist/index.d.ts`, then run `vp pm pack --pack-destination tmp` after creating `tmp/`.
-Install that archive into an isolated consumer under `tmp/`, compile an ESM TypeScript import by package name with strict NodeNext resolution, and execute the exported function.
-Check positive return types and rejected invalid arguments, not just declaration-file existence.
-Keep temporary consumers and archives under ignored `tmp/` and out of commits.
-Remove temporary TypeScript consumers before whole-project checks, because TypeScript discovery does not honor `.gitignore`.
-Use pnpm as the only package manager and update `pnpm-lock.yaml` with `vp install` when dependencies change.
-Keep the external pnpm toolchain aligned with `packageManager`.
-Keep `pnpm-workspace.yaml`'s `minimumReleaseAge: 1440` and `minimumReleaseAgeStrict: true` for new direct and transitive resolutions, with no exclusions.
-See [pnpm dependency policy](https://pnpm.io/settings#minimumreleaseage).
-Keep the exact Vite+ catalog pin and its matching official `vite@*` alias and bundled `vitest@*` overrides in `pnpm-workspace.yaml`. Preserve caret ranges on the other dependencies and review dependency lifecycle scripts before allowing them.
-When updating Vite+, match the `vite` alias to the core dependency in the Vite+ release and the `vitest` override to `vp toolchain vitest`.
-Update `flake.lock` only when Nix inputs change.
-Validate both the active CI workflow and disabled publication file with actionlint without enabling publication.
-Review final documents for obsolete placeholders and links before committing.
+_This AGENTS.md was generated from the [share-artifact skill](https://raw.githubusercontent.com/totto2727-org/agent/refs/heads/main/plugins/totto2727-coding/skills/share-artifact/SKILL.md) and [AGENTS template](https://raw.githubusercontent.com/totto2727-org/agent/refs/heads/main/plugins/totto2727-coding/skills/share-artifact/agents/template.md)._

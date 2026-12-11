@@ -11,3 +11,5 @@ tmp/
 result
 result-*
 *.tgz
+/.alchemy/
+/.alchemy.bundle-runtime/
